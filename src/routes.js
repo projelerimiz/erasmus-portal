@@ -92,6 +92,35 @@ function sanitizeImageUrl(val) {
   return '';
 }
 
+function sanitizeYouTubeUrl(val) {
+  const str = sanitizeText(val, 500);
+  if (!str) return '';
+  let parsed;
+  try {
+    parsed = new URL(str.startsWith('http://') || str.startsWith('https://') ? str : `https://${str}`);
+  } catch {
+    throw new Error('Geçerli bir YouTube video bağlantısı girin.');
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+  let videoId = '';
+  if (host === 'youtu.be') {
+    videoId = parsed.pathname.split('/').filter(Boolean)[0] || '';
+  } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    if (parsed.pathname === '/watch') {
+      videoId = parsed.searchParams.get('v') || '';
+    } else {
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      if (['embed', 'shorts', 'live', 'v'].includes(parts[0]) && parts[1]) {
+        videoId = parts[1];
+      }
+    }
+  }
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+    throw new Error('Geçersiz YouTube bağlantısı. Örnek: https://www.youtube.com/watch?v=... veya https://youtu.be/...');
+  }
+  return `https://www.youtube.com/watch?v=${videoId}`;
+}
+
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
@@ -898,6 +927,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
       const summary = sanitizeText(body.summary, 400);
       const content = sanitizeText(body.content, 6000);
       const imageUrl = sanitizeImageUrl(body.image_url);
+      const videoUrl = sanitizeYouTubeUrl(body.video_url);
 
       if (!schoolId || !title || !summary || !content) {
         return sendJson(res, 400, {
@@ -906,8 +936,8 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
       }
 
       const result = await db.run(
-        `INSERT INTO activities (school_id, author_id, title, category, event_date, location, summary, content, image_url)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO activities (school_id, author_id, title, category, event_date, location, summary, content, image_url, video_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           schoolId,
           currentUser.id,
@@ -918,6 +948,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
           summary,
           content,
           imageUrl,
+          videoUrl,
         ]
       );
 
@@ -977,12 +1008,14 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
         const content = sanitizeText(body.content, 6000) || existing.content;
         const imageUrl =
           body.image_url !== undefined ? sanitizeImageUrl(body.image_url) : existing.image_url;
+        const videoUrl =
+          body.video_url !== undefined ? sanitizeYouTubeUrl(body.video_url) : existing.video_url || '';
 
         await db.run(
           `UPDATE activities
-           SET school_id = ?, title = ?, category = ?, event_date = ?, location = ?, summary = ?, content = ?, image_url = ?
+           SET school_id = ?, title = ?, category = ?, event_date = ?, location = ?, summary = ?, content = ?, image_url = ?, video_url = ?
            WHERE id = ?`,
-          [schoolId, title, category, eventDate, location, summary, content, imageUrl, id]
+          [schoolId, title, category, eventDate, location, summary, content, imageUrl, videoUrl, id]
         );
 
         return sendJson(res, 200, {

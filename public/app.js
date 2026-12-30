@@ -97,6 +97,30 @@ function renderFlag(code, altName = '', size = 'sm') {
   return `<img class="flag-img flag-img-${size}" src="https://flagcdn.com/w${width}/${clean}.png" srcset="https://flagcdn.com/w${width2x}/${clean}.png 2x" alt="${escapeHtml(altName || clean.toUpperCase())}" loading="lazy" onerror="this.style.display='none'" />`;
 }
 
+function extractYouTubeId(url) {
+  if (!url) return '';
+  try {
+    const parsed = new URL(url.startsWith('http') ? url : `https://${url}`);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+    let id = '';
+    if (host === 'youtu.be') {
+      id = parsed.pathname.split('/').filter(Boolean)[0] || '';
+    } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      if (parsed.pathname === '/watch') {
+        id = parsed.searchParams.get('v') || '';
+      } else {
+        const parts = parsed.pathname.split('/').filter(Boolean);
+        if (['embed', 'shorts', 'live', 'v'].includes(parts[0]) && parts[1]) {
+          id = parts[1];
+        }
+      }
+    }
+    return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : '';
+  } catch {
+    return '';
+  }
+}
+
 function getInitials(name) {
   const parts = String(name || 'E').trim().split(/\s+/);
   return parts
@@ -920,6 +944,8 @@ function openStudentDetailModal(st) {
 function renderActivityCard(a) {
   const bg = CATEGORY_COLORS[a.category] || CATEGORY_COLORS.Hareketlilik;
   const icon = CATEGORY_ICONS[a.category] || '✨';
+  const ytId = extractYouTubeId(a.video_url);
+  const coverSrc = a.image_url || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '');
   const authorBadge =
     a.author_provider === 'google'
       ? `${escapeHtml(a.author_name || 'Teacher')} (Gmail)`
@@ -929,12 +955,13 @@ function renderActivityCard(a) {
     <article class="card">
       <div class="card-cover" style="background: ${bg}">
         ${
-          a.image_url
-            ? `<img src="${escapeHtml(a.image_url)}" alt="${escapeHtml(a.title)}" />`
+          coverSrc
+            ? `<img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(a.title)}" />`
             : `<span class="card-cover-placeholder">${icon}</span>`
         }
         <span class="cover-badge">${escapeHtml(tCategory(a.category))}</span>
         <span class="cover-badge cover-badge-right">${renderFlag(a.country_code, a.country_name)}${escapeHtml(a.country_name)}</span>
+        ${ytId ? `<span class="cover-video-badge">${escapeHtml(t('videoBadge'))}</span>` : ''}
       </div>
       <div class="card-body">
         <div class="card-meta">
@@ -1068,10 +1095,28 @@ function renderActivitiesView(main) {
 async function openActivityDetailModal(activityId) {
   try {
     const { activity, comments } = await api(`/api/activities/${activityId}`);
+    const ytId = extractYouTubeId(activity.video_url);
     const html = `
       ${
         activity.image_url
           ? `<img src="${escapeHtml(activity.image_url)}" alt="${escapeHtml(activity.title)}" style="width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin-bottom:16px;" />`
+          : ''
+      }
+      ${
+        ytId
+          ? `
+            <div class="video-embed-wrap">
+              <iframe
+                src="https://www.youtube-nocookie.com/embed/${ytId}"
+                title="${escapeHtml(activity.title)}"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen
+              ></iframe>
+            </div>
+            <div style="margin-bottom:14px;text-align:right;">
+              <a href="https://www.youtube.com/watch?v=${ytId}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">${escapeHtml(t('watchOnYoutube'))}</a>
+            </div>
+          `
           : ''
       }
       <div class="tag-row">
@@ -1601,6 +1646,10 @@ function renderTeacherPanel(main) {
             <textarea id="actContent" rows="5" required></textarea>
           </div>
           <div class="form-group full">
+            <label for="actVideoUrl">${escapeHtml(t('actVideoLabel'))}</label>
+            <input id="actVideoUrl" type="url" placeholder="${escapeHtml(t('actVideoPlaceholder'))}" />
+          </div>
+          <div class="form-group full">
             <label for="actImageFile">${escapeHtml(t('actPhotoLabel'))}</label>
             <input id="actImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
             <input id="actImageUrl" type="hidden" />
@@ -1627,6 +1676,7 @@ function renderTeacherPanel(main) {
             summary: document.getElementById('actSummary').value,
             content: document.getElementById('actContent').value,
             image_url: document.getElementById('actImageUrl').value,
+            video_url: document.getElementById('actVideoUrl').value,
           }),
         });
         await refreshPublicData();
@@ -2319,6 +2369,10 @@ function renderAdminActivities(container, main) {
                   <textarea id="aaContent" required rows="4"></textarea>
                 </div>
                 <div class="form-group full">
+                  <label for="aaVideoUrl">${escapeHtml(t('actVideoLabel'))}</label>
+                  <input id="aaVideoUrl" type="url" placeholder="${escapeHtml(t('actVideoPlaceholder'))}" />
+                </div>
+                <div class="form-group full">
                   <label for="aaImgFile">${escapeHtml(t('actPhotoLabel'))}</label>
                   <input id="aaImgFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
                   <input id="aaImgUrl" type="hidden" />
@@ -2378,6 +2432,7 @@ function renderAdminActivities(container, main) {
             summary: document.getElementById('aaSum').value,
             content: document.getElementById('aaContent').value,
             image_url: document.getElementById('aaImgUrl').value,
+            video_url: document.getElementById('aaVideoUrl').value,
           }),
         });
         await refreshPublicData();

@@ -188,6 +188,7 @@ const SQLITE_SCHEMA = `
     summary TEXT NOT NULL,
     content TEXT NOT NULL,
     image_url TEXT DEFAULT '',
+    video_url TEXT DEFAULT '',
     likes_count INTEGER NOT NULL DEFAULT 0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
@@ -288,6 +289,7 @@ const POSTGRES_SCHEMA = `
     summary TEXT NOT NULL,
     content TEXT NOT NULL,
     image_url TEXT DEFAULT '',
+    video_url TEXT DEFAULT '',
     likes_count INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
@@ -342,8 +344,20 @@ async function initDatabase(rootDir, customDataDir) {
     await db.exec(SQLITE_SCHEMA);
   }
 
+  await ensureMigrations(db);
   await ensureAdminAccount(db);
   return db;
+}
+
+async function ensureMigrations(db) {
+  if (db.dialect === 'postgres') {
+    await db.exec("ALTER TABLE activities ADD COLUMN IF NOT EXISTS video_url TEXT DEFAULT '';");
+  } else {
+    const cols = await db.query('PRAGMA table_info(activities)');
+    if (!cols.some((col) => col.name === 'video_url')) {
+      await db.exec("ALTER TABLE activities ADD COLUMN video_url TEXT DEFAULT '';");
+    }
+  }
 }
 
 async function ensureAdminAccount(db) {

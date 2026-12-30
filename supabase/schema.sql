@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS activities (
   summary TEXT NOT NULL,
   content TEXT NOT NULL,
   image_url TEXT DEFAULT '',
+  video_url TEXT DEFAULT '',
   likes_count INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

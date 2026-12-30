@@ -361,7 +361,7 @@ function renderHomeView(main) {
                 ? `<button class="btn btn-outline" id="heroPanelBtn">${escapeHtml(
                     state.user.role === 'admin' ? t('heroGoAdminBtn') : t('heroAddActivityBtn')
                   )}</button>`
-                : `<button class="btn btn-outline" id="heroTeacherBtn">${escapeHtml(t('heroTeacherBtn'))}</button>`
+                : ''
             }
           </div>
         </div>
@@ -454,8 +454,6 @@ function renderHomeView(main) {
   `;
 
   document.getElementById('heroActivitiesBtn').onclick = () => setView('activities');
-  const heroTeacherBtn = document.getElementById('heroTeacherBtn');
-  if (heroTeacherBtn) heroTeacherBtn.onclick = () => openTeacherAuthModal('login');
   const heroPanelBtn = document.getElementById('heroPanelBtn');
   if (heroPanelBtn) {
     heroPanelBtn.onclick = async () => {
@@ -1300,32 +1298,41 @@ function openTeacherAuthModal(activeTab = 'login') {
     errBox.style.display = 'none';
   };
 
-  if (state.authConfig.googleOAuthConfigured && window.google && window.google.accounts) {
-    window.google.accounts.id.initialize({
-      client_id: state.authConfig.googleClientId,
-      callback: async (response) => {
-        try {
-          const data = await api('/api/auth/google/verify', {
-            method: 'POST',
-            body: JSON.stringify({ credential: response.credential }),
-          });
-          state.user = data.user;
-          closeModal();
-          showToast(`${t('welcomeUser')}, ${state.user.full_name}!`, 'success');
-          await refreshPublicData();
-          setView('teacher');
-        } catch (err) {
-          setErr(err.message);
-        }
-      },
-    });
-    window.google.accounts.id.renderButton(document.getElementById('googleRealBtnContainer'), {
-      theme: 'outline',
-      size: 'large',
-      text: 'continue_with',
-      locale: state.lang,
-      width: 340,
-    });
+  if (state.authConfig.googleOAuthConfigured) {
+    const mountGoogleButton = (attempt = 0) => {
+      const container = document.getElementById('googleRealBtnContainer');
+      if (!container) return;
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        window.google.accounts.id.initialize({
+          client_id: state.authConfig.googleClientId,
+          callback: async (response) => {
+            try {
+              const data = await api('/api/auth/google/verify', {
+                method: 'POST',
+                body: JSON.stringify({ credential: response.credential }),
+              });
+              state.user = data.user;
+              closeModal();
+              showToast(`${t('welcomeUser')}, ${state.user.full_name}!`, 'success');
+              await refreshPublicData();
+              setView('teacher');
+            } catch (err) {
+              setErr(err.message);
+            }
+          },
+        });
+        window.google.accounts.id.renderButton(container, {
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          locale: state.lang,
+          width: 340,
+        });
+      } else if (attempt < 20) {
+        setTimeout(() => mountGoogleButton(attempt + 1), 150);
+      }
+    };
+    mountGoogleButton();
   }
 
   const demoGmailBtn = document.getElementById('openGmailDemoBtn');

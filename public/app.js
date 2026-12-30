@@ -504,7 +504,7 @@ function renderCountriesView(main) {
                     </div>
                     <p class="card-text">${escapeHtml(c.summary)}</p>
                     <div class="card-footer">
-                      <span class="pill">🎓 ${c.student_count || 0} ${escapeHtml(t('studentUnit'))} · 📅 ${c.activity_count || 0} ${escapeHtml(t('activityUnit'))}</span>
+                      <span class="pill">🎓 ${c.student_count || 0} · 👩‍🏫 ${c.teacher_count || 0} · 📅 ${c.activity_count || 0}</span>
                       <button class="btn btn-outline btn-sm" data-open-country="${c.id}">${escapeHtml(t('inspectBtn'))}</button>
                     </div>
                   </div>
@@ -545,6 +545,10 @@ function openCountryDetailModal(country) {
       <span class="pill">🏛️ ${escapeHtml(t('capitalLabel'))}: ${escapeHtml(country.capital)}</span>
       <span class="pill pill-gold">🗣️ ${escapeHtml(t('languageLabel'))}: ${escapeHtml(country.language)}</span>
       ${country.population ? `<span class="pill pill-slate">👥 ${escapeHtml(t('populationLabel'))}: ${escapeHtml(country.population)}</span>` : ''}
+      <span class="pill pill-slate">🏫 ${country.school_count || 0} ${escapeHtml(t('schoolUnit'))}</span>
+      <span class="pill pill-slate">🎓 ${country.student_count || 0} ${escapeHtml(t('studentUnit'))}</span>
+      <span class="pill pill-slate">👩‍🏫 ${country.teacher_count || 0} ${escapeHtml(t('teacherUnit'))}</span>
+      <span class="pill pill-slate">📅 ${country.activity_count || 0} ${escapeHtml(t('activityUnit'))}</span>
     </div>
     <p style="margin-top:0;">${escapeHtml(country.summary)}</p>
     ${
@@ -644,7 +648,7 @@ function renderSchoolsView(main) {
                     </div>
                     <p class="card-text">${escapeHtml(s.description)}</p>
                     <div class="card-footer">
-                      <span class="pill">🎓 ${s.enrolled_erasmus_students || 0} ${escapeHtml(t('erasmusStudentsLabel'))}</span>
+                      <span class="pill">🎓 ${s.enrolled_erasmus_students || 0} ${escapeHtml(t('studentUnit'))} · 👩‍🏫 ${s.teacher_count || 0} ${escapeHtml(t('teacherUnit'))}</span>
                       <button class="btn btn-outline btn-sm" data-open-school="${s.id}">${escapeHtml(t('detailBtn'))}</button>
                     </div>
                   </div>
@@ -693,6 +697,7 @@ function openSchoolDetailModal(school) {
       <span class="pill pill-slate">📍 ${escapeHtml(school.city)}</span>
       ${school.founded_year ? `<span class="pill pill-slate">🗓️ ${escapeHtml(t('foundedLabel'))}: ${school.founded_year}</span>` : ''}
       ${school.student_count ? `<span class="pill pill-gold">👥 ${escapeHtml(t('totalStudentsLabel'))}: ${school.student_count}</span>` : ''}
+      <span class="pill pill-slate">👩‍🏫 ${school.teacher_count || 0} ${escapeHtml(t('teacherUnit'))}</span>
     </div>
     <p>${escapeHtml(school.description)}</p>
     <div class="card-meta" style="margin-bottom:16px;">
@@ -1857,11 +1862,11 @@ function renderAdminPanel(main) {
           <p style="margin:6px 0 0;color:#cbd5e1;font-size:0.92rem;">${escapeHtml(t('adminConsoleSub'))}</p>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <span class="pill pill-slate">🌍 ${state.stats.countries}</span>
-          <span class="pill pill-slate">🏫 ${state.stats.schools}</span>
-          <span class="pill pill-slate">🎓 ${state.stats.students}</span>
-          <span class="pill pill-slate">📅 ${state.stats.activities}</span>
-          <span class="pill pill-gold">👩‍🏫 ${state.teachers.length}</span>
+          <span class="pill pill-slate">🌍 ${state.stats.countries} ${escapeHtml(t('navCountries'))}</span>
+          <span class="pill pill-slate">🏫 ${state.stats.schools} ${escapeHtml(t('navSchools'))}</span>
+          <span class="pill pill-slate">🎓 ${state.stats.students} ${escapeHtml(t('navStudents'))}</span>
+          <span class="pill pill-gold">👩‍🏫 ${state.stats.teachers} ${escapeHtml(t('teacherUnit'))}</span>
+          <span class="pill pill-slate">📅 ${state.stats.activities} ${escapeHtml(t('navActivities'))}</span>
         </div>
       </div>
 
@@ -1869,8 +1874,8 @@ function renderAdminPanel(main) {
         <button class="panel-tab ${state.adminTab === 'countries' ? 'active' : ''}" data-atab="countries">${escapeHtml(t('atabCountries'))}</button>
         <button class="panel-tab ${state.adminTab === 'schools' ? 'active' : ''}" data-atab="schools">${escapeHtml(t('atabSchools'))}</button>
         <button class="panel-tab ${state.adminTab === 'students' ? 'active' : ''}" data-atab="students">${escapeHtml(t('atabStudents'))}</button>
-        <button class="panel-tab ${state.adminTab === 'activities' ? 'active' : ''}" data-atab="activities">${escapeHtml(t('atabActivities'))}</button>
         <button class="panel-tab ${state.adminTab === 'teachers' ? 'active' : ''}" data-atab="teachers">${escapeHtml(t('atabTeachers'))}</button>
+        <button class="panel-tab ${state.adminTab === 'activities' ? 'active' : ''}" data-atab="activities">${escapeHtml(t('atabActivities'))}</button>
       </div>
 
       <div id="adminTabContent"></div>

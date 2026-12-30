@@ -1146,14 +1146,20 @@ th {
 }
 
 /* Responsive */
-@media (max-width: 960px) {
-  .hero-grid {
-    grid-template-columns: 1fr;
-  }
+@media (max-width: 1080px) {
   .stats-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 960px) {
+  .card-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .card-grid {
+}
+
+@media (max-width: 640px) {
+  .stats-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 }

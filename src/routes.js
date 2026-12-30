@@ -481,6 +481,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
           c.*,
           (SELECT COUNT(*) FROM schools s WHERE s.country_id = c.id) AS school_count,
           (SELECT COUNT(*) FROM students st JOIN schools s ON s.id = st.school_id WHERE s.country_id = c.id) AS student_count,
+          (SELECT COUNT(*) FROM users u JOIN schools s ON s.id = u.school_id WHERE s.country_id = c.id AND u.role = 'teacher' AND u.is_approved = 1) AS teacher_count,
           (SELECT COUNT(*) FROM activities a JOIN schools s ON s.id = a.school_id WHERE s.country_id = c.id) AS activity_count
         FROM countries c
         ORDER BY c.name ASC`
@@ -573,6 +574,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
           c.code AS country_code,
           c.flag_emoji AS country_flag,
           (SELECT COUNT(*) FROM students st WHERE st.school_id = s.id) AS enrolled_erasmus_students,
+          (SELECT COUNT(*) FROM users u WHERE u.school_id = s.id AND u.role = 'teacher' AND u.is_approved = 1) AS teacher_count,
           (SELECT COUNT(*) FROM activities a WHERE a.school_id = s.id) AS activity_count
         FROM schools s
         JOIN countries c ON c.id = s.country_id

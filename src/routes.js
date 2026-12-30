@@ -463,7 +463,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
         db.get('SELECT COUNT(*) AS count FROM schools'),
         db.get('SELECT COUNT(*) AS count FROM students'),
         db.get('SELECT COUNT(*) AS count FROM activities'),
-        db.get("SELECT COUNT(*) AS count FROM users WHERE role = 'teacher'"),
+        db.get("SELECT COUNT(*) AS count FROM users WHERE role = 'teacher' AND is_approved = 1"),
       ]);
       return sendJson(res, 200, {
         countries: Number(countries.count),

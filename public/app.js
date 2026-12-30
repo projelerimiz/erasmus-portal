@@ -392,6 +392,13 @@ function renderHomeView(main) {
           </div>
         </div>
         <div class="stat-card">
+          <div class="stat-icon">👩‍🏫</div>
+          <div>
+            <div class="stat-val">${state.stats.teachers}</div>
+            <div class="stat-label">${escapeHtml(t('statTeachers'))}</div>
+          </div>
+        </div>
+        <div class="stat-card">
           <div class="stat-icon">📅</div>
           <div>
             <div class="stat-val">${state.stats.activities}</div>

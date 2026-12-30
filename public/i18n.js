@@ -37,6 +37,7 @@ window.ERASMUS_I18N = {
     statCountries: 'Ortak Ülke',
     statSchools: 'Katılımcı Okul',
     statStudents: 'Erasmus+ Öğrencisi',
+    statTeachers: 'Katılımcı Öğretmen',
     statActivities: 'Okul Etkinliği',
 
     homeRecentActivities: 'Son Okul Etkinlikleri ve Paylaşımlar',
@@ -329,6 +330,7 @@ window.ERASMUS_I18N = {
     statCountries: 'Partner Countries',
     statSchools: 'Partner Schools',
     statStudents: 'Erasmus+ Students',
+    statTeachers: 'Participating Teachers',
     statActivities: 'School Activities',
 
     homeRecentActivities: 'Latest School Activities & Posts',

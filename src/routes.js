@@ -1085,6 +1085,83 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
       return sendJson(res, 200, { ok: true });
     }
 
+    // --- CATEGORIES ---
+    if (pathname === '/api/categories' && method === 'GET') {
+      const rows = await db.query(
+        `SELECT
+          cat.*,
+          (SELECT COUNT(*) FROM activities a WHERE a.category = cat.name_tr) AS activity_count
+        FROM categories cat
+        ORDER BY cat.id ASC`
+      );
+      return sendJson(res, 200, { categories: rows });
+    }
+
+    if (pathname === '/api/categories' && method === 'POST') {
+      if (!currentUser || currentUser.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Kategori ekleme yetkisi yalnızca yöneticidedir.' });
+      }
+      const body = await readJsonBody(req);
+      const nameTr = sanitizeText(body.name_tr, 60);
+      const nameEn = sanitizeText(body.name_en, 60) || nameTr;
+      const icon = sanitizeText(body.icon, 12) || '✨';
+      const color = /^#[0-9a-fA-F]{6}$/.test(String(body.color || '').trim())
+        ? String(body.color).trim()
+        : '#1d4ed8';
+
+      if (!nameTr) {
+        return sendJson(res, 400, { error: 'Kategori adı (TR) zorunludur.' });
+      }
+
+      const result = await db.run(
+        'INSERT INTO categories (name_tr, name_en, icon, color) VALUES (?, ?, ?, ?)',
+        [nameTr, nameEn, icon, color]
+      );
+      const created = await db.get('SELECT * FROM categories WHERE id = ?', [
+        result.lastInsertRowid,
+      ]);
+      return sendJson(res, 201, { category: created });
+    }
+
+    const categoryIdMatch = pathname.match(/^\/api\/categories\/(\d+)$/);
+    if (categoryIdMatch) {
+      if (!currentUser || currentUser.role !== 'admin') {
+        return sendJson(res, 403, { error: 'Yetkisiz işlem.' });
+      }
+      const id = Number(categoryIdMatch[1]);
+      const existing = await db.get('SELECT * FROM categories WHERE id = ?', [id]);
+      if (!existing) return sendJson(res, 404, { error: 'Kategori bulunamadı.' });
+
+      if (method === 'PUT') {
+        const body = await readJsonBody(req);
+        const nameTr = sanitizeText(body.name_tr, 60) || existing.name_tr;
+        const nameEn = sanitizeText(body.name_en, 60) || existing.name_en;
+        const icon = sanitizeText(body.icon, 12) || existing.icon;
+        const color = /^#[0-9a-fA-F]{6}$/.test(String(body.color || '').trim())
+          ? String(body.color).trim()
+          : existing.color;
+
+        await db.run(
+          'UPDATE categories SET name_tr = ?, name_en = ?, icon = ?, color = ? WHERE id = ?',
+          [nameTr, nameEn, icon, color, id]
+        );
+        if (nameTr !== existing.name_tr) {
+          await db.run('UPDATE activities SET category = ? WHERE category = ?', [
+            nameTr,
+            existing.name_tr,
+          ]);
+        }
+        return sendJson(res, 200, {
+          category: await db.get('SELECT * FROM categories WHERE id = ?', [id]),
+        });
+      }
+
+      if (method === 'DELETE') {
+        await db.run('DELETE FROM categories WHERE id = ?', [id]);
+        return sendJson(res, 200, { ok: true });
+      }
+    }
+
     // --- ADMIN TEACHER MANAGEMENT ---
     if (pathname === '/api/admin/teachers' && method === 'GET') {
       if (!currentUser || currentUser.role !== 'admin') {
@@ -1119,6 +1196,11 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
 
       if (method === 'PUT') {
         const body = await readJsonBody(req);
+        const fullName =
+          body.full_name !== undefined
+            ? sanitizeText(body.full_name, 120) || existing.full_name
+            : existing.full_name;
+        const bio = body.bio !== undefined ? sanitizeText(body.bio, 500) : existing.bio;
         const isApproved =
           body.is_approved !== undefined ? (body.is_approved ? 1 : 0) : existing.is_approved;
         const schoolId =
@@ -1128,11 +1210,10 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
               : null
             : existing.school_id;
 
-        await db.run('UPDATE users SET is_approved = ?, school_id = ? WHERE id = ?', [
-          isApproved,
-          schoolId,
-          id,
-        ]);
+        await db.run(
+          'UPDATE users SET full_name = ?, bio = ?, is_approved = ?, school_id = ? WHERE id = ?',
+          [fullName, bio, isApproved, schoolId, id]
+        );
         if (!isApproved) {
           await db.run('DELETE FROM sessions WHERE user_id = ?', [id]);
         }

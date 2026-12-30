@@ -8,6 +8,7 @@ const state = {
   schools: [],
   students: [],
   activities: [],
+  categories: [],
   teachers: [],
   filters: {
     schoolCountryId: '',
@@ -22,41 +23,48 @@ const state = {
   adminTab: 'countries',
 };
 
-const CATEGORIES = [
-  'Hareketlilik',
-  'Atölye',
-  'Kültürel Etkinlik',
-  'Çevre & Doğa',
-  'Sunum',
-  'Duyuru',
-];
-
-const CATEGORY_COLORS = {
-  Hareketlilik: 'linear-gradient(135deg, #0f3d91 0%, #2563eb 100%)',
-  Atölye: 'linear-gradient(135deg, #4338ca 0%, #6366f1 100%)',
-  'Kültürel Etkinlik': 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)',
-  'Çevre & Doğa': 'linear-gradient(135deg, #047857 0%, #10b981 100%)',
-  Sunum: 'linear-gradient(135deg, #0369a1 0%, #0ea5e9 100%)',
-  Duyuru: 'linear-gradient(135deg, #334155 0%, #64748b 100%)',
-};
-
-const CATEGORY_ICONS = {
-  Hareketlilik: '✈️',
-  Atölye: '🎨',
-  'Kültürel Etkinlik': '🎭',
-  'Çevre & Doğa': '🌿',
-  Sunum: '🎤',
-  Duyuru: '📢',
-};
-
 // --- i18n Helpers ---
 function t(key) {
   const dict = window.ERASMUS_I18N[state.lang] || window.ERASMUS_I18N.tr;
   return dict[key] !== undefined ? dict[key] : (window.ERASMUS_I18N.tr[key] || key);
 }
 
-function tCategory(cat) {
-  return t(`cat_${cat}`) || cat;
+function getCategoryObj(nameTr) {
+  return state.categories.find((c) => c.name_tr === nameTr) || null;
+}
+
+function tCategory(catName) {
+  const found = getCategoryObj(catName);
+  if (found) return state.lang === 'en' ? (found.name_en || found.name_tr) : found.name_tr;
+  const fallback = t(`cat_${catName}`);
+  return fallback !== `cat_${catName}` ? fallback : catName;
+}
+
+function getCategoryBannerStyle(catName) {
+  const found = getCategoryObj(catName);
+  const color = found && found.color ? found.color : '#1d4ed8';
+  return `linear-gradient(135deg, #0f172a 0%, ${color} 100%)`;
+}
+
+function getCategoryIcon(catName) {
+  const found = getCategoryObj(catName);
+  return (found && found.icon) || '✨';
+}
+
+function getCategoryOptionsHtml(selectedVal = '') {
+  const items = state.categories.map((c) => ({
+    value: c.name_tr,
+    label: state.lang === 'en' ? (c.name_en || c.name_tr) : c.name_tr,
+  }));
+  if (selectedVal && !items.some((i) => i.value === selectedVal)) {
+    items.push({ value: selectedVal, label: tCategory(selectedVal) });
+  }
+  return items
+    .map(
+      (i) =>
+        `<option value="${escapeHtml(i.value)}" ${selectedVal === i.value ? 'selected' : ''}>${escapeHtml(i.label)}</option>`
+    )
+    .join('');
 }
 
 function applyStaticTranslations() {
@@ -235,18 +243,20 @@ function closeModal() {
 
 // --- Data Loading ---
 async function refreshPublicData() {
-  const [stats, countriesRes, schoolsRes, studentsRes, activitiesRes] = await Promise.all([
+  const [stats, countriesRes, schoolsRes, studentsRes, activitiesRes, categoriesRes] = await Promise.all([
     api('/api/stats'),
     api('/api/countries'),
     api('/api/schools'),
     api('/api/students'),
     api('/api/activities'),
+    api('/api/categories'),
   ]);
   state.stats = stats;
   state.countries = countriesRes.countries;
   state.schools = schoolsRes.schools;
   state.students = studentsRes.students;
   state.activities = activitiesRes.activities;
+  state.categories = categoriesRes.categories;
 }
 
 async function refreshAdminTeachers() {
@@ -942,8 +952,8 @@ function openStudentDetailModal(st) {
 
 // --- ACTIVITIES VIEW ---
 function renderActivityCard(a) {
-  const bg = CATEGORY_COLORS[a.category] || CATEGORY_COLORS.Hareketlilik;
-  const icon = CATEGORY_ICONS[a.category] || '✨';
+  const bg = getCategoryBannerStyle(a.category);
+  const icon = getCategoryIcon(a.category);
   const ytId = extractYouTubeId(a.video_url);
   const coverSrc = a.image_url || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '');
   const authorBadge =
@@ -1040,12 +1050,7 @@ function renderActivitiesView(main) {
         </select>
         <select id="activityCategoryFilter">
           <option value="">${escapeHtml(t('allCategories'))}</option>
-          ${CATEGORIES.map(
-            (cat) =>
-              `<option value="${escapeHtml(cat)}" ${
-                state.filters.activityCategory === cat ? 'selected' : ''
-              }>${escapeHtml(tCategory(cat))}</option>`
-          ).join('')}
+          ${getCategoryOptionsHtml(state.filters.activityCategory)}
         </select>
       </div>
 
@@ -1626,7 +1631,7 @@ function renderTeacherPanel(main) {
           <div class="form-group">
             <label for="actCategory">${escapeHtml(t('actCategoryLabel'))}</label>
             <select id="actCategory" required>
-              ${CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(tCategory(c))}</option>`).join('')}
+              ${getCategoryOptionsHtml()}
             </select>
           </div>
           <div class="form-group">
@@ -1787,8 +1792,9 @@ function renderTeacherPanel(main) {
                       <td>${escapeHtml(a.school_name)}</td>
                       <td><span class="pill">${escapeHtml(tCategory(a.category))}</span></td>
                       <td>${formatDate(a.event_date)}</td>
-                      <td>
+                      <td style="white-space:nowrap;">
                         <button class="btn btn-outline btn-sm" data-view-act="${a.id}">${escapeHtml(t('viewBtn'))}</button>
+                        <button class="btn btn-outline btn-sm" data-edit-act="${a.id}">${escapeHtml(t('editBtn'))}</button>
                         <button class="btn btn-danger btn-sm" data-del-act="${a.id}">${escapeHtml(t('deleteBtn'))}</button>
                       </td>
                     </tr>
@@ -1815,7 +1821,8 @@ function renderTeacherPanel(main) {
                       <td><strong>${escapeHtml(st.full_name)}</strong></td>
                       <td>${escapeHtml(st.school_name)}</td>
                       <td>${escapeHtml(st.grade)}</td>
-                      <td>
+                      <td style="white-space:nowrap;">
+                        <button class="btn btn-outline btn-sm" data-edit-st="${st.id}">${escapeHtml(t('editBtn'))}</button>
                         <button class="btn btn-danger btn-sm" data-del-st="${st.id}">${escapeHtml(t('deleteBtn'))}</button>
                       </td>
                     </tr>
@@ -1830,6 +1837,18 @@ function renderTeacherPanel(main) {
 
     box.querySelectorAll('[data-view-act]').forEach((b) => {
       b.onclick = () => openActivityDetailModal(Number(b.dataset.viewAct));
+    });
+    box.querySelectorAll('[data-edit-act]').forEach((b) => {
+      b.onclick = () => {
+        const item = state.activities.find((x) => x.id === Number(b.dataset.editAct));
+        if (item) openEditActivityModal(item, () => renderTeacherPanel(main));
+      };
+    });
+    box.querySelectorAll('[data-edit-st]').forEach((b) => {
+      b.onclick = () => {
+        const item = state.students.find((x) => x.id === Number(b.dataset.editSt));
+        if (item) openEditStudentModal(item, () => renderTeacherPanel(main));
+      };
     });
     box.querySelectorAll('[data-del-act]').forEach((b) => {
       b.onclick = async () => {
@@ -1934,6 +1953,7 @@ function renderAdminPanel(main) {
         <button class="panel-tab ${state.adminTab === 'students' ? 'active' : ''}" data-atab="students">${escapeHtml(t('atabStudents'))}</button>
         <button class="panel-tab ${state.adminTab === 'teachers' ? 'active' : ''}" data-atab="teachers">${escapeHtml(t('atabTeachers'))}</button>
         <button class="panel-tab ${state.adminTab === 'activities' ? 'active' : ''}" data-atab="activities">${escapeHtml(t('atabActivities'))}</button>
+        <button class="panel-tab ${state.adminTab === 'categories' ? 'active' : ''}" data-atab="categories">${escapeHtml(t('atabCategories'))}</button>
       </div>
 
       <div id="adminTabContent"></div>
@@ -1952,6 +1972,7 @@ function renderAdminPanel(main) {
   else if (state.adminTab === 'schools') renderAdminSchools(container, main);
   else if (state.adminTab === 'students') renderAdminStudents(container, main);
   else if (state.adminTab === 'activities') renderAdminActivities(container, main);
+  else if (state.adminTab === 'categories') renderAdminCategories(container, main);
   else if (state.adminTab === 'teachers') renderAdminTeachers(container, main);
 }
 
@@ -2017,7 +2038,10 @@ function renderAdminCountries(container, main) {
                       <td>${escapeHtml(c.capital)}</td>
                       <td>${escapeHtml(c.language)}</td>
                       <td>${c.school_count || 0}</td>
-                      <td><button class="btn btn-danger btn-sm" data-del-country="${c.id}">${escapeHtml(t('deleteBtn'))}</button></td>
+                      <td style="white-space:nowrap;">
+                        <button class="btn btn-outline btn-sm" data-edit-country="${c.id}">${escapeHtml(t('editBtn'))}</button>
+                        <button class="btn btn-danger btn-sm" data-del-country="${c.id}">${escapeHtml(t('deleteBtn'))}</button>
+                      </td>
                     </tr>
                   `
                     )
@@ -2054,6 +2078,13 @@ function renderAdminCountries(container, main) {
       showToast(err.message, 'error');
     }
   };
+
+  container.querySelectorAll('[data-edit-country]').forEach((b) => {
+    b.onclick = () => {
+      const c = state.countries.find((x) => x.id === Number(b.dataset.editCountry));
+      if (c) openEditCountryModal(c, () => renderAdminPanel(main));
+    };
+  });
 
   container.querySelectorAll('[data-del-country]').forEach((b) => {
     b.onclick = async () => {
@@ -2144,7 +2175,10 @@ function renderAdminSchools(container, main) {
                       <td>${renderFlag(s.country_code, s.country_name)}${escapeHtml(s.country_name)} / ${escapeHtml(s.city)}</td>
                       <td>${escapeHtml(s.coordinator_name || '-')}</td>
                       <td>${s.activity_count || 0}</td>
-                      <td><button class="btn btn-danger btn-sm" data-del-school="${s.id}">${escapeHtml(t('deleteBtn'))}</button></td>
+                      <td style="white-space:nowrap;">
+                        <button class="btn btn-outline btn-sm" data-edit-school="${s.id}">${escapeHtml(t('editBtn'))}</button>
+                        <button class="btn btn-danger btn-sm" data-del-school="${s.id}">${escapeHtml(t('deleteBtn'))}</button>
+                      </td>
                     </tr>
                   `
                     )
@@ -2183,6 +2217,13 @@ function renderAdminSchools(container, main) {
       }
     };
   }
+
+  container.querySelectorAll('[data-edit-school]').forEach((b) => {
+    b.onclick = () => {
+      const s = state.schools.find((x) => x.id === Number(b.dataset.editSchool));
+      if (s) openEditSchoolModal(s, () => renderAdminPanel(main));
+    };
+  });
 
   container.querySelectorAll('[data-del-school]').forEach((b) => {
     b.onclick = async () => {
@@ -2272,7 +2313,10 @@ function renderAdminStudents(container, main) {
                       <td><strong>${escapeHtml(st.full_name)}</strong></td>
                       <td>${renderFlag(st.country_code, st.country_name)}${escapeHtml(st.school_name)}</td>
                       <td>${escapeHtml(st.grade)}</td>
-                      <td><button class="btn btn-danger btn-sm" data-del-st="${st.id}">${escapeHtml(t('deleteBtn'))}</button></td>
+                      <td style="white-space:nowrap;">
+                        <button class="btn btn-outline btn-sm" data-edit-st="${st.id}">${escapeHtml(t('editBtn'))}</button>
+                        <button class="btn btn-danger btn-sm" data-del-st="${st.id}">${escapeHtml(t('deleteBtn'))}</button>
+                      </td>
                     </tr>
                   `
                     )
@@ -2312,6 +2356,13 @@ function renderAdminStudents(container, main) {
     };
   }
 
+  container.querySelectorAll('[data-edit-st]').forEach((b) => {
+    b.onclick = () => {
+      const st = state.students.find((x) => x.id === Number(b.dataset.editSt));
+      if (st) openEditStudentModal(st, () => renderAdminPanel(main));
+    };
+  });
+
   container.querySelectorAll('[data-del-st]').forEach((b) => {
     b.onclick = async () => {
       if (!confirm(t('confirmDeleteStudent'))) return;
@@ -2350,7 +2401,7 @@ function renderAdminActivities(container, main) {
                 </div>
                 <div class="form-group">
                   <label for="aaCat">${escapeHtml(t('actCategoryLabel'))}</label>
-                  <select id="aaCat">${CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(tCategory(c))}</option>`).join('')}</select>
+                  <select id="aaCat">${getCategoryOptionsHtml()}</select>
                 </div>
                 <div class="form-group">
                   <label for="aaDate">${escapeHtml(t('actDateLabel'))}</label>
@@ -2401,8 +2452,9 @@ function renderAdminActivities(container, main) {
                       <td>${renderFlag(a.country_code, a.country_name)}${escapeHtml(a.school_name)}</td>
                       <td>${escapeHtml(a.author_name || '-')}</td>
                       <td>${formatDate(a.event_date)}</td>
-                      <td>
+                      <td style="white-space:nowrap;">
                         <button class="btn btn-outline btn-sm" data-view-act="${a.id}">${escapeHtml(t('viewBtn'))}</button>
+                        <button class="btn btn-outline btn-sm" data-edit-act="${a.id}">${escapeHtml(t('editBtn'))}</button>
                         <button class="btn btn-danger btn-sm" data-del-act="${a.id}">${escapeHtml(t('deleteBtn'))}</button>
                       </td>
                     </tr>
@@ -2446,6 +2498,12 @@ function renderAdminActivities(container, main) {
 
   container.querySelectorAll('[data-view-act]').forEach((b) => {
     b.onclick = () => openActivityDetailModal(Number(b.dataset.viewAct));
+  });
+  container.querySelectorAll('[data-edit-act]').forEach((b) => {
+    b.onclick = () => {
+      const act = state.activities.find((x) => x.id === Number(b.dataset.editAct));
+      if (act) openEditActivityModal(act, () => renderAdminPanel(main));
+    };
   });
   container.querySelectorAll('[data-del-act]').forEach((b) => {
     b.onclick = async () => {
@@ -2502,6 +2560,7 @@ function renderAdminTeachers(container, main) {
                           : `<span class="pill pill-red">${escapeHtml(t('statusSuspended'))}</span>`
                       }</td>
                       <td style="white-space:nowrap;">
+                        <button class="btn btn-outline btn-sm" data-edit-teacher="${tc.id}">${escapeHtml(t('editBtn'))}</button>
                         <button class="btn btn-outline btn-sm" data-toggle-teacher="${tc.id}" data-approved="${tc.is_approved}">
                           ${escapeHtml(tc.is_approved ? t('suspendBtn') : t('activateBtn'))}
                         </button>
@@ -2517,6 +2576,13 @@ function renderAdminTeachers(container, main) {
       }
     </div>
   `;
+
+  container.querySelectorAll('[data-edit-teacher]').forEach((b) => {
+    b.onclick = () => {
+      const tc = state.teachers.find((x) => x.id === Number(b.dataset.editTeacher));
+      if (tc) openEditTeacherModal(tc, () => renderAdminPanel(main));
+    };
+  });
 
   container.querySelectorAll('[data-toggle-teacher]').forEach((b) => {
     b.onclick = async () => {
@@ -2548,6 +2614,509 @@ function renderAdminTeachers(container, main) {
       }
     };
   });
+}
+
+function renderAdminCategories(container, main) {
+  container.innerHTML = `
+    <div class="surface-box" style="margin-bottom:20px;">
+      <h3 style="margin-bottom:14px;">${escapeHtml(t('addCategoryHeading'))}</h3>
+      <form id="adminCategoryForm">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="catTr">${escapeHtml(t('catNameTrLabel'))}</label>
+            <input id="catTr" required placeholder="Örn: Spor & Oyun" />
+          </div>
+          <div class="form-group">
+            <label for="catEn">${escapeHtml(t('catNameEnLabel'))}</label>
+            <input id="catEn" required placeholder="e.g. Sports & Games" />
+          </div>
+          <div class="form-group">
+            <label for="catColor">${escapeHtml(t('catColorLabel'))}</label>
+            <input id="catColor" type="color" value="#1d4ed8" style="height:42px;padding:4px;" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">${escapeHtml(t('addCategoryBtn'))}</button>
+      </form>
+    </div>
+
+    <div class="surface-box">
+      <h3 style="margin-bottom:14px;">${escapeHtml(t('registeredCategories'))} (${state.categories.length})</h3>
+      ${
+        state.categories.length === 0
+          ? `<p class="form-hint">${escapeHtml(t('emptyCategories'))}</p>`
+          : `<div class="table-wrap">
+              <table>
+                <thead><tr><th>TR</th><th>EN</th><th>${escapeHtml(t('catColorLabel'))}</th><th>${escapeHtml(t('activityUnit'))}</th><th>${escapeHtml(t('thAction'))}</th></tr></thead>
+                <tbody>
+                  ${state.categories
+                    .map(
+                      (cat) => `
+                    <tr>
+                      <td><strong>${escapeHtml(cat.name_tr)}</strong></td>
+                      <td>${escapeHtml(cat.name_en)}</td>
+                      <td><span class="pill" style="background:${escapeHtml(cat.color || '#1d4ed8')};color:#fff;">${escapeHtml(cat.color || '#1d4ed8')}</span></td>
+                      <td>${cat.activity_count || 0}</td>
+                      <td style="white-space:nowrap;">
+                        <button class="btn btn-outline btn-sm" data-edit-cat="${cat.id}">${escapeHtml(t('editBtn'))}</button>
+                        <button class="btn btn-danger btn-sm" data-del-cat="${cat.id}">${escapeHtml(t('deleteBtn'))}</button>
+                      </td>
+                    </tr>
+                  `
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>`
+      }
+    </div>
+  `;
+
+  document.getElementById('adminCategoryForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/categories', {
+        method: 'POST',
+        body: JSON.stringify({
+          name_tr: document.getElementById('catTr').value,
+          name_en: document.getElementById('catEn').value,
+          color: document.getElementById('catColor').value,
+        }),
+      });
+      await refreshPublicData();
+      showToast(t('toastCategoryAdded'), 'success');
+      renderAdminPanel(main);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  container.querySelectorAll('[data-edit-cat]').forEach((b) => {
+    b.onclick = () => {
+      const cat = state.categories.find((x) => x.id === Number(b.dataset.editCat));
+      if (cat) openEditCategoryModal(cat, () => renderAdminPanel(main));
+    };
+  });
+
+  container.querySelectorAll('[data-del-cat]').forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm(t('confirmDeleteCategory'))) return;
+      try {
+        await api(`/api/categories/${b.dataset.delCat}`, { method: 'DELETE' });
+        await refreshPublicData();
+        showToast(t('toastDeleted'), 'success');
+        renderAdminPanel(main);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    };
+  });
+}
+
+// --- EDIT MODALS ---
+function openEditCountryModal(c, onSaved) {
+  const html = `
+    <form id="editCountryForm">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="ecName">${escapeHtml(t('cNameLabel'))}</label>
+          <input id="ecName" required value="${escapeHtml(c.name)}" />
+        </div>
+        <div class="form-group">
+          <label for="ecCode">${escapeHtml(t('cCodeLabel'))}</label>
+          <input id="ecCode" required maxlength="2" minlength="2" value="${escapeHtml(c.code)}" style="text-transform:uppercase;" />
+        </div>
+        <div class="form-group">
+          <label for="ecCapital">${escapeHtml(t('cCapitalLabel'))}</label>
+          <input id="ecCapital" required value="${escapeHtml(c.capital)}" />
+        </div>
+        <div class="form-group">
+          <label for="ecLang">${escapeHtml(t('cLangLabel'))}</label>
+          <input id="ecLang" required value="${escapeHtml(c.language)}" />
+        </div>
+        <div class="form-group full">
+          <label for="ecPop">${escapeHtml(t('cPopLabel'))}</label>
+          <input id="ecPop" value="${escapeHtml(c.population || '')}" />
+        </div>
+        <div class="form-group full">
+          <label for="ecSummary">${escapeHtml(t('cSummaryLabel'))}</label>
+          <textarea id="ecSummary" required>${escapeHtml(c.summary)}</textarea>
+        </div>
+        <div class="form-group full">
+          <label for="ecCulture">${escapeHtml(t('cCultureLabel'))}</label>
+          <textarea id="ecCulture" rows="2">${escapeHtml(c.culture_notes || '')}</textarea>
+        </div>
+        <div class="form-group full">
+          <label for="ecImgFile">${escapeHtml(t('cImgLabel'))}</label>
+          <input id="ecImgFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+          <input id="ecImgUrl" type="hidden" value="${escapeHtml(c.image_url || '')}" />
+          <img id="ecImgPreview" class="upload-preview" src="${escapeHtml(c.image_url || '')}" style="display:${c.image_url ? 'block' : 'none'};" alt="Preview" />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">${escapeHtml(t('saveChangesBtn'))}</button>
+    </form>
+  `;
+  openModal(t('editCountryModal'), html, { large: true });
+  setupImageUploadInput('ecImgFile', 'ecImgUrl', 'ecImgPreview');
+  document.getElementById('editCountryForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/api/countries/${c.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: document.getElementById('ecName').value,
+          code: document.getElementById('ecCode').value.trim().toUpperCase(),
+          capital: document.getElementById('ecCapital').value,
+          language: document.getElementById('ecLang').value,
+          population: document.getElementById('ecPop').value,
+          summary: document.getElementById('ecSummary').value,
+          culture_notes: document.getElementById('ecCulture').value,
+          image_url: document.getElementById('ecImgUrl').value,
+        }),
+      });
+      await refreshPublicData();
+      closeModal();
+      showToast(t('toastUpdated'), 'success');
+      if (onSaved) onSaved();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+}
+
+function openEditSchoolModal(s, onSaved) {
+  const countryOpts = state.countries
+    .map(
+      (c) =>
+        `<option value="${c.id}" ${c.id === s.country_id ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.code)})</option>`
+    )
+    .join('');
+
+  const html = `
+    <form id="editSchoolForm">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="esName">${escapeHtml(t('sNameLabel'))}</label>
+          <input id="esName" required value="${escapeHtml(s.name)}" />
+        </div>
+        <div class="form-group">
+          <label for="esCountry">${escapeHtml(t('sCountryLabel'))}</label>
+          <select id="esCountry" required>${countryOpts}</select>
+        </div>
+        <div class="form-group">
+          <label for="esCity">${escapeHtml(t('sCityLabel'))}</label>
+          <input id="esCity" required value="${escapeHtml(s.city)}" />
+        </div>
+        <div class="form-group">
+          <label for="esCoord">${escapeHtml(t('sCoordLabel'))}</label>
+          <input id="esCoord" value="${escapeHtml(s.coordinator_name || '')}" />
+        </div>
+        <div class="form-group">
+          <label for="esCount">${escapeHtml(t('sCountLabel'))}</label>
+          <input id="esCount" type="number" min="0" value="${s.student_count || 0}" />
+        </div>
+        <div class="form-group">
+          <label for="esYear">${escapeHtml(t('sYearLabel'))}</label>
+          <input id="esYear" type="number" min="1800" max="2030" value="${s.founded_year || ''}" />
+        </div>
+        <div class="form-group full">
+          <label for="esWeb">${escapeHtml(t('sWebLabel'))}</label>
+          <input id="esWeb" value="${escapeHtml(s.website || '')}" />
+        </div>
+        <div class="form-group full">
+          <label for="esDesc">${escapeHtml(t('sDescLabel'))}</label>
+          <textarea id="esDesc" required>${escapeHtml(s.description)}</textarea>
+        </div>
+        <div class="form-group full">
+          <label for="esImgFile">${escapeHtml(t('sImgLabel'))}</label>
+          <input id="esImgFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+          <input id="esImgUrl" type="hidden" value="${escapeHtml(s.image_url || '')}" />
+          <img id="esImgPreview" class="upload-preview" src="${escapeHtml(s.image_url || '')}" style="display:${s.image_url ? 'block' : 'none'};" alt="Preview" />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">${escapeHtml(t('saveChangesBtn'))}</button>
+    </form>
+  `;
+  openModal(t('editSchoolModal'), html, { large: true });
+  setupImageUploadInput('esImgFile', 'esImgUrl', 'esImgPreview');
+  document.getElementById('editSchoolForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/api/schools/${s.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: document.getElementById('esName').value,
+          country_id: document.getElementById('esCountry').value,
+          city: document.getElementById('esCity').value,
+          coordinator_name: document.getElementById('esCoord').value,
+          student_count: document.getElementById('esCount').value || 0,
+          founded_year: document.getElementById('esYear').value || null,
+          website: document.getElementById('esWeb').value,
+          description: document.getElementById('esDesc').value,
+          image_url: document.getElementById('esImgUrl').value,
+        }),
+      });
+      await refreshPublicData();
+      closeModal();
+      showToast(t('toastUpdated'), 'success');
+      if (onSaved) onSaved();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+}
+
+function openEditStudentModal(st, onSaved) {
+  const schoolOpts = state.schools
+    .map(
+      (s) =>
+        `<option value="${s.id}" ${s.id === st.school_id ? 'selected' : ''}>${escapeHtml(s.name)} (${escapeHtml(s.country_code || '')})</option>`
+    )
+    .join('');
+
+  const html = `
+    <form id="editStudentForm">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="estName">${escapeHtml(t('stNameLabel'))}</label>
+          <input id="estName" required value="${escapeHtml(st.full_name)}" />
+        </div>
+        <div class="form-group">
+          <label for="estSchool">${escapeHtml(t('stSchoolLabel'))}</label>
+          <select id="estSchool" required>${schoolOpts}</select>
+        </div>
+        <div class="form-group">
+          <label for="estGrade">${escapeHtml(t('stGradeLabel'))}</label>
+          <input id="estGrade" required value="${escapeHtml(st.grade)}" />
+        </div>
+        <div class="form-group">
+          <label for="estAge">${escapeHtml(t('stAgeLabel'))}</label>
+          <input id="estAge" type="number" min="6" max="25" value="${st.age || ''}" />
+        </div>
+        <div class="form-group">
+          <label for="estLang">${escapeHtml(t('stLangLabel'))}</label>
+          <input id="estLang" value="${escapeHtml(st.languages || '')}" />
+        </div>
+        <div class="form-group">
+          <label for="estHobbies">${escapeHtml(t('stHobbiesLabel'))}</label>
+          <input id="estHobbies" value="${escapeHtml(st.hobbies || '')}" />
+        </div>
+        <div class="form-group full">
+          <label for="estBio">${escapeHtml(t('stBioLabel'))}</label>
+          <textarea id="estBio" required>${escapeHtml(st.bio)}</textarea>
+        </div>
+        <div class="form-group full">
+          <label for="estQuote">${escapeHtml(t('stQuoteLabel'))}</label>
+          <input id="estQuote" value="${escapeHtml(st.erasmus_quote || '')}" />
+        </div>
+        <div class="form-group full">
+          <label for="estPhotoFile">${escapeHtml(t('stPhotoLabel'))}</label>
+          <input id="estPhotoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+          <input id="estPhotoUrl" type="hidden" value="${escapeHtml(st.photo_url || '')}" />
+          <img id="estPhotoPreview" class="upload-preview" src="${escapeHtml(st.photo_url || '')}" style="display:${st.photo_url ? 'block' : 'none'};" alt="Preview" />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">${escapeHtml(t('saveChangesBtn'))}</button>
+    </form>
+  `;
+  openModal(t('editStudentModal'), html, { large: true });
+  setupImageUploadInput('estPhotoFile', 'estPhotoUrl', 'estPhotoPreview');
+  document.getElementById('editStudentForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/api/students/${st.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          full_name: document.getElementById('estName').value,
+          school_id: document.getElementById('estSchool').value,
+          grade: document.getElementById('estGrade').value,
+          age: document.getElementById('estAge').value || null,
+          languages: document.getElementById('estLang').value,
+          hobbies: document.getElementById('estHobbies').value,
+          bio: document.getElementById('estBio').value,
+          erasmus_quote: document.getElementById('estQuote').value,
+          photo_url: document.getElementById('estPhotoUrl').value,
+        }),
+      });
+      await refreshPublicData();
+      closeModal();
+      showToast(t('toastUpdated'), 'success');
+      if (onSaved) onSaved();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+}
+
+function openEditActivityModal(a, onSaved) {
+  const schoolOpts = state.schools
+    .map(
+      (s) =>
+        `<option value="${s.id}" ${s.id === a.school_id ? 'selected' : ''}>${escapeHtml(s.name)} (${escapeHtml(s.country_code || '')})</option>`
+    )
+    .join('');
+
+  const html = `
+    <form id="editActivityForm">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="eaTitle">${escapeHtml(t('actTitleLabel'))}</label>
+          <input id="eaTitle" required value="${escapeHtml(a.title)}" />
+        </div>
+        <div class="form-group">
+          <label for="eaSchool">${escapeHtml(t('actSchoolLabel'))}</label>
+          <select id="eaSchool" required>${schoolOpts}</select>
+        </div>
+        <div class="form-group">
+          <label for="eaCat">${escapeHtml(t('actCategoryLabel'))}</label>
+          <select id="eaCat" required>${getCategoryOptionsHtml(a.category)}</select>
+        </div>
+        <div class="form-group">
+          <label for="eaDate">${escapeHtml(t('actDateLabel'))}</label>
+          <input id="eaDate" type="date" required value="${escapeHtml(a.event_date)}" />
+        </div>
+        <div class="form-group full">
+          <label for="eaLoc">${escapeHtml(t('actLocationLabel'))}</label>
+          <input id="eaLoc" value="${escapeHtml(a.location || '')}" />
+        </div>
+        <div class="form-group full">
+          <label for="eaSum">${escapeHtml(t('actSummaryLabel'))}</label>
+          <input id="eaSum" required value="${escapeHtml(a.summary)}" />
+        </div>
+        <div class="form-group full">
+          <label for="eaContent">${escapeHtml(t('actContentLabel'))}</label>
+          <textarea id="eaContent" required rows="5">${escapeHtml(a.content)}</textarea>
+        </div>
+        <div class="form-group full">
+          <label for="eaVideoUrl">${escapeHtml(t('actVideoLabel'))}</label>
+          <input id="eaVideoUrl" type="url" value="${escapeHtml(a.video_url || '')}" placeholder="${escapeHtml(t('actVideoPlaceholder'))}" />
+        </div>
+        <div class="form-group full">
+          <label for="eaImgFile">${escapeHtml(t('actPhotoLabel'))}</label>
+          <input id="eaImgFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+          <input id="eaImgUrl" type="hidden" value="${escapeHtml(a.image_url || '')}" />
+          <img id="eaImgPreview" class="upload-preview" src="${escapeHtml(a.image_url || '')}" style="display:${a.image_url ? 'block' : 'none'};" alt="Preview" />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">${escapeHtml(t('saveChangesBtn'))}</button>
+    </form>
+  `;
+  openModal(t('editActivityModal'), html, { large: true });
+  setupImageUploadInput('eaImgFile', 'eaImgUrl', 'eaImgPreview');
+  document.getElementById('editActivityForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/api/activities/${a.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: document.getElementById('eaTitle').value,
+          school_id: document.getElementById('eaSchool').value,
+          category: document.getElementById('eaCat').value,
+          event_date: document.getElementById('eaDate').value,
+          location: document.getElementById('eaLoc').value,
+          summary: document.getElementById('eaSum').value,
+          content: document.getElementById('eaContent').value,
+          video_url: document.getElementById('eaVideoUrl').value,
+          image_url: document.getElementById('eaImgUrl').value,
+        }),
+      });
+      await refreshPublicData();
+      closeModal();
+      showToast(t('toastUpdated'), 'success');
+      if (onSaved) onSaved();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+}
+
+function openEditCategoryModal(cat, onSaved) {
+  const html = `
+    <form id="editCategoryForm">
+      <div class="form-group">
+        <label for="ecatTr">${escapeHtml(t('catNameTrLabel'))}</label>
+        <input id="ecatTr" required value="${escapeHtml(cat.name_tr)}" />
+      </div>
+      <div class="form-group">
+        <label for="ecatEn">${escapeHtml(t('catNameEnLabel'))}</label>
+        <input id="ecatEn" required value="${escapeHtml(cat.name_en)}" />
+      </div>
+      <div class="form-group">
+        <label for="ecatColor">${escapeHtml(t('catColorLabel'))}</label>
+        <input id="ecatColor" type="color" value="${escapeHtml(cat.color || '#1d4ed8')}" style="height:42px;padding:4px;" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">${escapeHtml(t('saveChangesBtn'))}</button>
+    </form>
+  `;
+  openModal(t('editCategoryModal'), html);
+  document.getElementById('editCategoryForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/api/categories/${cat.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name_tr: document.getElementById('ecatTr').value,
+          name_en: document.getElementById('ecatEn').value,
+          color: document.getElementById('ecatColor').value,
+        }),
+      });
+      await refreshPublicData();
+      closeModal();
+      showToast(t('toastUpdated'), 'success');
+      if (onSaved) onSaved();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+}
+
+function openEditTeacherModal(tc, onSaved) {
+  const schoolOpts = state.schools
+    .map(
+      (s) =>
+        `<option value="${s.id}" ${s.id === tc.school_id ? 'selected' : ''}>${escapeHtml(s.name)} (${escapeHtml(s.country_code || '')})</option>`
+    )
+    .join('');
+
+  const html = `
+    <form id="editTeacherForm">
+      <div class="form-group">
+        <label for="etName">${escapeHtml(t('fullNameLabel'))} *</label>
+        <input id="etName" required value="${escapeHtml(tc.full_name)}" />
+      </div>
+      <div class="form-group">
+        <label for="etSchool">${escapeHtml(t('yourSchoolLabel'))}</label>
+        <select id="etSchool">
+          <option value="">${escapeHtml(t('selectSchoolOpt'))}</option>
+          ${schoolOpts}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="etBio">${escapeHtml(t('bioBranchLabel'))}</label>
+        <textarea id="etBio" rows="3">${escapeHtml(tc.bio || '')}</textarea>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">${escapeHtml(t('saveChangesBtn'))}</button>
+    </form>
+  `;
+  openModal(t('editTeacherModal'), html);
+  document.getElementById('editTeacherForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/api/admin/teachers/${tc.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          full_name: document.getElementById('etName').value,
+          school_id: document.getElementById('etSchool').value || null,
+          bio: document.getElementById('etBio').value,
+        }),
+      });
+      await Promise.all([refreshPublicData(), refreshAdminTeachers()]);
+      closeModal();
+      showToast(t('toastUpdated'), 'success');
+      if (onSaved) onSaved();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
 }
 
 function setupImageUploadInput(fileInputId, hiddenUrlId, previewImgId) {

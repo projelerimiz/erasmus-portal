@@ -101,6 +101,15 @@ CREATE TABLE IF NOT EXISTS media_files (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS categories (
+  id SERIAL PRIMARY KEY,
+  name_tr TEXT NOT NULL UNIQUE,
+  name_en TEXT NOT NULL,
+  icon TEXT DEFAULT '✨',
+  color TEXT DEFAULT '#1d4ed8',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Foreign key indexes for query performance
 CREATE INDEX IF NOT EXISTS idx_schools_country_id ON schools(country_id);
 CREATE INDEX IF NOT EXISTS idx_users_school_id ON users(school_id);

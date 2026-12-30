@@ -9,6 +9,7 @@ const TABLES_WITH_SERIAL_ID = new Set([
   'students',
   'activities',
   'activity_comments',
+  'categories',
 ]);
 
 function convertPlaceholdersToPg(sql) {
@@ -208,6 +209,15 @@ const SQLITE_SCHEMA = `
     data_base64 TEXT NOT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name_tr TEXT NOT NULL UNIQUE,
+    name_en TEXT NOT NULL,
+    icon TEXT DEFAULT '✨',
+    color TEXT DEFAULT '#1d4ed8',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
 `;
 
 const POSTGRES_SCHEMA = `
@@ -310,6 +320,15 @@ const POSTGRES_SCHEMA = `
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
 
+  CREATE TABLE IF NOT EXISTS categories (
+    id SERIAL PRIMARY KEY,
+    name_tr TEXT NOT NULL UNIQUE,
+    name_en TEXT NOT NULL,
+    icon TEXT DEFAULT '✨',
+    color TEXT DEFAULT '#1d4ed8',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
   CREATE INDEX IF NOT EXISTS idx_schools_country_id ON schools(country_id);
   CREATE INDEX IF NOT EXISTS idx_users_school_id ON users(school_id);
   CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
@@ -327,6 +346,7 @@ const POSTGRES_SCHEMA = `
   ALTER TABLE activities ENABLE ROW LEVEL SECURITY;
   ALTER TABLE activity_comments ENABLE ROW LEVEL SECURITY;
   ALTER TABLE media_files ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
 `;
 
 async function initDatabase(rootDir, customDataDir) {
@@ -345,8 +365,29 @@ async function initDatabase(rootDir, customDataDir) {
   }
 
   await ensureMigrations(db);
+  await ensureDefaultCategories(db);
   await ensureAdminAccount(db);
   return db;
+}
+
+const DEFAULT_CATEGORIES = [
+  ['Hareketlilik', 'Mobility', '✈️', '#1d4ed8'],
+  ['Atölye', 'Workshop', '🎨', '#4f46e5'],
+  ['Kültürel Etkinlik', 'Cultural Event', '🎭', '#d97706'],
+  ['Çevre & Doğa', 'Environment & Nature', '🌿', '#059669'],
+  ['Sunum', 'Presentation', '🎤', '#0284c7'],
+  ['Duyuru', 'Announcement', '📢', '#475569'],
+];
+
+async function ensureDefaultCategories(db) {
+  const row = await db.get('SELECT COUNT(*) AS count FROM categories');
+  if (Number(row.count) > 0) return;
+  for (const [nameTr, nameEn, icon, color] of DEFAULT_CATEGORIES) {
+    await db.run(
+      'INSERT INTO categories (name_tr, name_en, icon, color) VALUES (?, ?, ?, ?)',
+      [nameTr, nameEn, icon, color]
+    );
+  }
 }
 
 async function ensureMigrations(db) {

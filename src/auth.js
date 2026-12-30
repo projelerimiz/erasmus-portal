@@ -87,7 +87,7 @@ async function getAuthenticatedUser(db, req) {
     `SELECT
       u.id, u.username, u.email, u.full_name, u.role, u.auth_provider,
       u.avatar_url, u.school_id, u.bio, u.is_approved, u.created_at,
-      s.name AS school_name, c.name AS country_name, c.flag_emoji AS country_flag,
+      s.name AS school_name, c.name AS country_name, c.code AS country_code, c.flag_emoji AS country_flag,
       sess.expires_at
     FROM sessions sess
     JOIN users u ON u.id = sess.user_id

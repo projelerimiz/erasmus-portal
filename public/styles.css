@@ -572,6 +572,34 @@ img {
   text-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
+.flag-img {
+  display: inline-block;
+  vertical-align: middle;
+  border-radius: 3px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.14);
+  flex-shrink: 0;
+}
+
+.flag-img-sm {
+  width: 20px;
+  height: 14px;
+  margin-right: 4px;
+}
+
+.flag-img-md {
+  width: 26px;
+  height: 18px;
+  margin-right: 6px;
+}
+
+.flag-img-lg {
+  width: 84px;
+  height: 56px;
+  border-radius: 6px;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.28);
+}
+
 .cover-badge {
   position: absolute;
   top: 12px;

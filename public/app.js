@@ -89,6 +89,14 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function renderFlag(code, altName = '', size = 'sm') {
+  const clean = String(code || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+  if (clean.length !== 2) return '';
+  const width = size === 'lg' ? 160 : 40;
+  const width2x = size === 'lg' ? 320 : 80;
+  return `<img class="flag-img flag-img-${size}" src="https://flagcdn.com/w${width}/${clean}.png" srcset="https://flagcdn.com/w${width2x}/${clean}.png 2x" alt="${escapeHtml(altName || clean.toUpperCase())}" loading="lazy" onerror="this.style.display='none'" />`;
+}
+
 function getInitials(name) {
   const parts = String(name || 'E').trim().split(/\s+/);
   return parts
@@ -491,13 +499,13 @@ function renderCountriesView(main) {
                     ${
                       c.image_url
                         ? `<img src="${escapeHtml(c.image_url)}" alt="${escapeHtml(c.name)}" />`
-                        : `<span class="card-cover-placeholder">${escapeHtml(c.flag_emoji)}</span>`
+                        : renderFlag(c.code, c.name, 'lg') || `<span class="card-cover-placeholder">🌍</span>`
                     }
                     <span class="cover-badge">${escapeHtml(c.code)}</span>
                     <span class="cover-badge cover-badge-right">${c.school_count || 0} ${escapeHtml(t('schoolUnit'))}</span>
                   </div>
                   <div class="card-body">
-                    <h3 class="card-title">${escapeHtml(c.flag_emoji)} ${escapeHtml(c.name)}</h3>
+                    <h3 class="card-title">${renderFlag(c.code, c.name, 'md')}${escapeHtml(c.name)}</h3>
                     <div class="card-meta">
                       <span>🏛️ ${escapeHtml(t('capitalLabel'))}: <strong>${escapeHtml(c.capital)}</strong></span>
                       <span>🗣️ ${escapeHtml(t('languageLabel'))}: <strong>${escapeHtml(c.language)}</strong></span>
@@ -576,7 +584,7 @@ function openCountryDetailModal(country) {
     }
   `;
 
-  openModal(`${country.flag_emoji} ${country.name}`, html, { large: true });
+  openModal(`${country.name} (${country.code})`, html, { large: true });
   document.querySelectorAll('[data-modal-school]').forEach((btn) => {
     btn.onclick = () => {
       const s = state.schools.find((x) => x.id === Number(btn.dataset.modalSchool));
@@ -616,7 +624,7 @@ function renderSchoolsView(main) {
               (c) =>
                 `<option value="${c.id}" ${
                   String(state.filters.schoolCountryId) === String(c.id) ? 'selected' : ''
-                }>${escapeHtml(c.flag_emoji)} ${escapeHtml(c.name)}</option>`
+                }>${escapeHtml(c.name)} (${escapeHtml(c.code)})</option>`
             )
             .join('')}
         </select>
@@ -637,7 +645,7 @@ function renderSchoolsView(main) {
                         ? `<img src="${escapeHtml(s.image_url)}" alt="${escapeHtml(s.name)}" />`
                         : `<span class="card-cover-placeholder">🏫</span>`
                     }
-                    <span class="cover-badge">${escapeHtml(s.country_flag)} ${escapeHtml(s.country_name)}</span>
+                    <span class="cover-badge">${renderFlag(s.country_code, s.country_name)}${escapeHtml(s.country_name)}</span>
                     <span class="cover-badge cover-badge-right">${s.activity_count || 0} ${escapeHtml(t('activityUnit'))}</span>
                   </div>
                   <div class="card-body">
@@ -693,7 +701,7 @@ function openSchoolDetailModal(school) {
         : ''
     }
     <div class="tag-row">
-      <span class="pill">${escapeHtml(school.country_flag)} ${escapeHtml(school.country_name)}</span>
+      <span class="pill">${renderFlag(school.country_code, school.country_name)}${escapeHtml(school.country_name)}</span>
       <span class="pill pill-slate">📍 ${escapeHtml(school.city)}</span>
       ${school.founded_year ? `<span class="pill pill-slate">🗓️ ${escapeHtml(t('foundedLabel'))}: ${school.founded_year}</span>` : ''}
       ${school.student_count ? `<span class="pill pill-gold">👥 ${escapeHtml(t('totalStudentsLabel'))}: ${school.student_count}</span>` : ''}
@@ -766,7 +774,7 @@ function renderStudentCard(st) {
         </div>
         <div>
           <h3 class="card-title" style="margin-bottom:3px;">${escapeHtml(st.full_name)}</h3>
-          <div class="form-hint">${escapeHtml(st.country_flag)} ${escapeHtml(st.school_name)}</div>
+          <div class="form-hint">${renderFlag(st.country_code, st.country_name)}${escapeHtml(st.school_name)}</div>
           <div class="tag-row" style="margin:6px 0 0;">
             <span class="pill">${escapeHtml(st.grade)}</span>
             ${st.age ? `<span class="pill pill-slate">${st.age} ${escapeHtml(t('ageSuffix'))}</span>` : ''}
@@ -823,7 +831,7 @@ function renderStudentsView(main) {
               (c) =>
                 `<option value="${c.id}" ${
                   String(state.filters.studentCountryId) === String(c.id) ? 'selected' : ''
-                }>${escapeHtml(c.flag_emoji)} ${escapeHtml(c.name)}</option>`
+                }>${escapeHtml(c.name)} (${escapeHtml(c.code)})</option>`
             )
             .join('')}
         </select>
@@ -834,7 +842,7 @@ function renderStudentsView(main) {
               (s) =>
                 `<option value="${s.id}" ${
                   String(state.filters.studentSchoolId) === String(s.id) ? 'selected' : ''
-                }>${escapeHtml(s.country_flag)} ${escapeHtml(s.name)}</option>`
+                }>${escapeHtml(s.name)} (${escapeHtml(s.country_code || '')})</option>`
             )
             .join('')}
         </select>
@@ -884,7 +892,7 @@ function openStudentDetailModal(st) {
       </div>
       <div>
         <h3 style="margin-bottom:4px;">${escapeHtml(st.full_name)}</h3>
-        <div class="form-hint">${escapeHtml(st.country_flag)} ${escapeHtml(st.school_name)} · ${escapeHtml(st.school_city || '')}</div>
+        <div class="form-hint">${renderFlag(st.country_code, st.country_name)}${escapeHtml(st.school_name)} · ${escapeHtml(st.school_city || '')}</div>
         <div class="tag-row" style="margin-top:8px;">
           <span class="pill">${escapeHtml(t('gradeLabel'))}: ${escapeHtml(st.grade)}</span>
           ${st.age ? `<span class="pill pill-slate">${escapeHtml(t('ageLabel'))}: ${st.age}</span>` : ''}
@@ -926,7 +934,7 @@ function renderActivityCard(a) {
             : `<span class="card-cover-placeholder">${icon}</span>`
         }
         <span class="cover-badge">${escapeHtml(tCategory(a.category))}</span>
-        <span class="cover-badge cover-badge-right">${escapeHtml(a.country_flag)} ${escapeHtml(a.country_name)}</span>
+        <span class="cover-badge cover-badge-right">${renderFlag(a.country_code, a.country_name)}${escapeHtml(a.country_name)}</span>
       </div>
       <div class="card-body">
         <div class="card-meta">
@@ -988,7 +996,7 @@ function renderActivitiesView(main) {
               (c) =>
                 `<option value="${c.id}" ${
                   String(state.filters.activityCountryId) === String(c.id) ? 'selected' : ''
-                }>${escapeHtml(c.flag_emoji)} ${escapeHtml(c.name)}</option>`
+                }>${escapeHtml(c.name)} (${escapeHtml(c.code)})</option>`
             )
             .join('')}
         </select>
@@ -999,7 +1007,7 @@ function renderActivitiesView(main) {
               (s) =>
                 `<option value="${s.id}" ${
                   String(state.filters.activitySchoolId) === String(s.id) ? 'selected' : ''
-                }>${escapeHtml(s.country_flag)} ${escapeHtml(s.name)}</option>`
+                }>${escapeHtml(s.name)} (${escapeHtml(s.country_code || '')})</option>`
             )
             .join('')}
         </select>
@@ -1068,7 +1076,7 @@ async function openActivityDetailModal(activityId) {
       }
       <div class="tag-row">
         <span class="pill">${escapeHtml(tCategory(activity.category))}</span>
-        <span class="pill pill-gold">${escapeHtml(activity.country_flag)} ${escapeHtml(activity.school_name)}</span>
+        <span class="pill pill-gold">${renderFlag(activity.country_code, activity.country_name)}${escapeHtml(activity.school_name)}</span>
         <span class="pill pill-slate">📅 ${formatDate(activity.event_date)}</span>
         ${activity.location ? `<span class="pill pill-slate">📍 ${escapeHtml(activity.location)}</span>` : ''}
       </div>
@@ -1187,7 +1195,7 @@ function openTeacherAuthModal(activeTab = 'login') {
   const schoolOptions = state.schools
     .map(
       (s) =>
-        `<option value="${s.id}">${escapeHtml(s.country_flag)} ${escapeHtml(s.name)} (${escapeHtml(s.city)})</option>`
+        `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.city)}, ${escapeHtml(s.country_code || '')})</option>`
     )
     .join('');
 
@@ -1379,7 +1387,7 @@ function openTeacherAuthModal(activeTab = 'login') {
 
 function openGmailDemoModal() {
   const schoolOptions = state.schools
-    .map((s) => `<option value="${s.id}">${escapeHtml(s.country_flag)} ${escapeHtml(s.name)}</option>`)
+    .map((s) => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.country_code || '')})</option>`)
     .join('');
 
   const html = `
@@ -1498,7 +1506,7 @@ function renderTeacherPanel(main) {
       (s) =>
         `<option value="${s.id}" ${
           Number(state.user.school_id) === s.id ? 'selected' : ''
-        }>${escapeHtml(s.country_flag)} ${escapeHtml(s.name)} (${escapeHtml(s.city)})</option>`
+        }>${escapeHtml(s.name)} (${escapeHtml(s.city)}, ${escapeHtml(s.country_code || '')})</option>`
     )
     .join('');
 
@@ -1513,7 +1521,7 @@ function renderTeacherPanel(main) {
           <p style="margin:6px 0 0;color:#dbeafe;font-size:0.92rem;">
             ${
               state.user.school_name
-                ? `${escapeHtml(state.user.country_flag || '')} ${escapeHtml(state.user.school_name)}`
+                ? `${renderFlag(state.user.country_code, state.user.country_name)}${escapeHtml(state.user.school_name)}`
                 : escapeHtml(t('noSchoolAssigned'))
             }
           </p>
@@ -1909,11 +1917,7 @@ function renderAdminCountries(container, main) {
           </div>
           <div class="form-group">
             <label for="cCode">${escapeHtml(t('cCodeLabel'))}</label>
-            <input id="cCode" required maxlength="4" placeholder="TR, IT, ES..." />
-          </div>
-          <div class="form-group">
-            <label for="cFlag">${escapeHtml(t('cFlagLabel'))}</label>
-            <input id="cFlag" required placeholder="🇹🇷" />
+            <input id="cCode" required maxlength="2" minlength="2" placeholder="TR, DE, IT, ES, PL..." style="text-transform:uppercase;" />
           </div>
           <div class="form-group">
             <label for="cCapital">${escapeHtml(t('cCapitalLabel'))}</label>
@@ -1959,7 +1963,7 @@ function renderAdminCountries(container, main) {
                     .map(
                       (c) => `
                     <tr>
-                      <td><strong>${escapeHtml(c.flag_emoji)} ${escapeHtml(c.name)}</strong> (${escapeHtml(c.code)})</td>
+                      <td><strong>${renderFlag(c.code, c.name)}${escapeHtml(c.name)}</strong> (${escapeHtml(c.code)})</td>
                       <td>${escapeHtml(c.capital)}</td>
                       <td>${escapeHtml(c.language)}</td>
                       <td>${c.school_count || 0}</td>
@@ -1984,8 +1988,7 @@ function renderAdminCountries(container, main) {
         method: 'POST',
         body: JSON.stringify({
           name: document.getElementById('cName').value,
-          code: document.getElementById('cCode').value,
-          flag_emoji: document.getElementById('cFlag').value,
+          code: document.getElementById('cCode').value.trim().toUpperCase(),
           capital: document.getElementById('cCapital').value,
           language: document.getElementById('cLang').value,
           population: document.getElementById('cPop').value,
@@ -2019,7 +2022,7 @@ function renderAdminCountries(container, main) {
 
 function renderAdminSchools(container, main) {
   const countryOpts = state.countries
-    .map((c) => `<option value="${c.id}">${escapeHtml(c.flag_emoji)} ${escapeHtml(c.name)}</option>`)
+    .map((c) => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.code)})</option>`)
     .join('');
 
   container.innerHTML = `
@@ -2088,7 +2091,7 @@ function renderAdminSchools(container, main) {
                       (s) => `
                     <tr>
                       <td><strong>${escapeHtml(s.name)}</strong></td>
-                      <td>${escapeHtml(s.country_flag)} ${escapeHtml(s.country_name)} / ${escapeHtml(s.city)}</td>
+                      <td>${renderFlag(s.country_code, s.country_name)}${escapeHtml(s.country_name)} / ${escapeHtml(s.city)}</td>
                       <td>${escapeHtml(s.coordinator_name || '-')}</td>
                       <td>${s.activity_count || 0}</td>
                       <td><button class="btn btn-danger btn-sm" data-del-school="${s.id}">${escapeHtml(t('deleteBtn'))}</button></td>
@@ -2148,7 +2151,7 @@ function renderAdminSchools(container, main) {
 
 function renderAdminStudents(container, main) {
   const schoolOpts = state.schools
-    .map((s) => `<option value="${s.id}">${escapeHtml(s.country_flag)} ${escapeHtml(s.name)}</option>`)
+    .map((s) => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.country_code || '')})</option>`)
     .join('');
 
   container.innerHTML = `
@@ -2217,7 +2220,7 @@ function renderAdminStudents(container, main) {
                       (st) => `
                     <tr>
                       <td><strong>${escapeHtml(st.full_name)}</strong></td>
-                      <td>${escapeHtml(st.country_flag)} ${escapeHtml(st.school_name)}</td>
+                      <td>${renderFlag(st.country_code, st.country_name)}${escapeHtml(st.school_name)}</td>
                       <td>${escapeHtml(st.grade)}</td>
                       <td><button class="btn btn-danger btn-sm" data-del-st="${st.id}">${escapeHtml(t('deleteBtn'))}</button></td>
                     </tr>
@@ -2276,7 +2279,7 @@ function renderAdminStudents(container, main) {
 
 function renderAdminActivities(container, main) {
   const schoolOpts = state.schools
-    .map((s) => `<option value="${s.id}">${escapeHtml(s.country_flag)} ${escapeHtml(s.name)}</option>`)
+    .map((s) => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.country_code || '')})</option>`)
     .join('');
 
   container.innerHTML = `
@@ -2341,7 +2344,7 @@ function renderAdminActivities(container, main) {
                       (a) => `
                     <tr>
                       <td><strong>${escapeHtml(a.title)}</strong></td>
-                      <td>${escapeHtml(a.country_flag)} ${escapeHtml(a.school_name)}</td>
+                      <td>${renderFlag(a.country_code, a.country_name)}${escapeHtml(a.school_name)}</td>
                       <td>${escapeHtml(a.author_name || '-')}</td>
                       <td>${formatDate(a.event_date)}</td>
                       <td>
@@ -2436,7 +2439,7 @@ function renderAdminTeachers(container, main) {
                           ? '<span class="pill pill-gold">Google (Gmail)</span>'
                           : `<span class="pill pill-slate">${escapeHtml(t('providerLocal'))}</span>`
                       }</td>
-                      <td>${tc.school_name ? `${escapeHtml(tc.country_flag || '')} ${escapeHtml(tc.school_name)}` : '-'}</td>
+                      <td>${tc.school_name ? `${renderFlag(tc.country_code, tc.country_name)}${escapeHtml(tc.school_name)}` : '-'}</td>
                       <td>${tc.activity_count || 0} / ${tc.student_count || 0}</td>
                       <td>${
                         tc.is_approved

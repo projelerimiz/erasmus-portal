@@ -101,7 +101,7 @@ async function getSafeUserById(db, userId) {
     `SELECT
       u.id, u.username, u.email, u.full_name, u.role, u.auth_provider,
       u.avatar_url, u.school_id, u.bio, u.is_approved, u.created_at,
-      s.name AS school_name, c.name AS country_name, c.flag_emoji AS country_flag
+      s.name AS school_name, c.name AS country_name, c.code AS country_code, c.flag_emoji AS country_flag
     FROM users u
     LEFT JOIN schools s ON s.id = u.school_id
     LEFT JOIN countries c ON c.id = s.country_id
@@ -496,7 +496,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
       const body = await readJsonBody(req);
       const name = sanitizeText(body.name, 80);
       const code = sanitizeText(body.code, 10).toUpperCase() || name.slice(0, 2).toUpperCase();
-      const flagEmoji = sanitizeText(body.flag_emoji, 16) || '🇪🇺';
+      const flagEmoji = sanitizeText(body.flag_emoji, 16) || code;
       const capital = sanitizeText(body.capital, 80);
       const language = sanitizeText(body.language, 80);
       const population = sanitizeText(body.population, 60);
@@ -713,6 +713,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
           s.city AS school_city,
           c.id AS country_id,
           c.name AS country_name,
+          c.code AS country_code,
           c.flag_emoji AS country_flag,
           u.full_name AS added_by_name
         FROM students st
@@ -774,7 +775,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
       );
 
       const created = await db.get(
-        `SELECT st.*, s.name AS school_name, c.name AS country_name, c.flag_emoji AS country_flag
+        `SELECT st.*, s.name AS school_name, c.name AS country_name, c.code AS country_code, c.flag_emoji AS country_flag
          FROM students st
          JOIN schools s ON s.id = st.school_id
          JOIN countries c ON c.id = s.country_id
@@ -846,6 +847,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
           s.city AS school_city,
           c.id AS country_id,
           c.name AS country_name,
+          c.code AS country_code,
           c.flag_emoji AS country_flag,
           u.full_name AS author_name,
           u.role AS author_role,
@@ -920,7 +922,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
       );
 
       const created = await db.get(
-        `SELECT a.*, s.name AS school_name, c.name AS country_name, c.flag_emoji AS country_flag, u.full_name AS author_name
+        `SELECT a.*, s.name AS school_name, c.name AS country_name, c.code AS country_code, c.flag_emoji AS country_flag, u.full_name AS author_name
          FROM activities a
          JOIN schools s ON s.id = a.school_id
          JOIN countries c ON c.id = s.country_id
@@ -940,7 +942,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
       if (method === 'GET') {
         const activity = await db.get(
           `SELECT a.*, s.name AS school_name, s.city AS school_city,
-            c.name AS country_name, c.flag_emoji AS country_flag,
+            c.name AS country_name, c.code AS country_code, c.flag_emoji AS country_flag,
             u.full_name AS author_name, u.role AS author_role
            FROM activities a
            JOIN schools s ON s.id = a.school_id
@@ -1058,7 +1060,7 @@ async function handleApiRequest(req, res, urlObj, db, { uploadsDir }) {
       const teachers = await db.query(
         `SELECT
           u.id, u.email, u.full_name, u.auth_provider, u.school_id, u.bio, u.is_approved, u.created_at,
-          s.name AS school_name, c.flag_emoji AS country_flag,
+          s.name AS school_name, c.code AS country_code, c.flag_emoji AS country_flag,
           (SELECT COUNT(*) FROM activities a WHERE a.author_id = u.id) AS activity_count,
           (SELECT COUNT(*) FROM students st WHERE st.created_by = u.id) AS student_count
         FROM users u

@@ -326,10 +326,11 @@ img {
 .hero-grid {
   position: relative;
   z-index: 1;
-  display: grid;
-  grid-template-columns: 1.35fr 0.95fr;
-  gap: 36px;
-  align-items: center;
+  display: block;
+}
+
+.hero-content {
+  max-width: 760px;
 }
 
 .hero-eyebrow {

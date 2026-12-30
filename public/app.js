@@ -350,7 +350,7 @@ function renderHomeView(main) {
   main.innerHTML = `
     <section class="hero">
       <div class="container hero-grid">
-        <div>
+        <div class="hero-content">
           <div class="hero-eyebrow">${escapeHtml(t('heroEyebrow'))}</div>
           <h1>${escapeHtml(t('heroTitle'))}</h1>
           <p>${escapeHtml(t('heroDesc'))}</p>
@@ -364,27 +364,6 @@ function renderHomeView(main) {
                 : ''
             }
           </div>
-        </div>
-
-        <div class="hero-panel">
-          <div class="hero-panel-title">${escapeHtml(t('heroPartnerCountries'))}</div>
-          ${
-            state.countries.length > 0
-              ? `<div class="flag-chips">
-                  ${state.countries
-                    .map(
-                      (c) => `
-                    <button class="flag-chip" data-country-jump="${c.id}">
-                      <span>${escapeHtml(c.flag_emoji)}</span>
-                      <span>${escapeHtml(c.name)}</span>
-                    </button>
-                  `
-                    )
-                    .join('')}
-                </div>`
-              : `<p style="font-size:0.88rem;color:#e0e7ff;margin:0 0 14px;">${escapeHtml(t('heroNoCountriesYet'))}</p>`
-          }
-          <div class="hero-mini-note">${escapeHtml(t('heroMiniNote'))}</div>
         </div>
       </div>
     </section>

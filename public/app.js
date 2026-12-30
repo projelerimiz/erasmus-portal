@@ -1,5 +1,5 @@
 const state = {
-  lang: localStorage.getItem('erasmus_lang') === 'en' ? 'en' : 'tr',
+  lang: localStorage.getItem('erasmus_lang') === 'tr' ? 'tr' : 'en',
   view: 'home',
   user: null,
   authConfig: { googleClientId: null, googleOAuthConfigured: false, demoGmailEnabled: false },
